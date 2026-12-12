@@ -1,5 +1,5 @@
 import React from 'react';
-import { Wallet, Lock, CheckCircle } from 'lucide-react';
+import { Lock } from 'lucide-react';
 
 export default function WalletCard({ wallet, loading }) {
   const formatAmount = (amount) => {

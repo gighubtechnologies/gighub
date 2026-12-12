@@ -3,12 +3,9 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "../utils";
 import { supabase } from "../lib/supabaseClient";
 import {
-  Wallet,
   Briefcase,
   ArrowUpRight,
   ArrowDownRight,
-  Plus,
-  ChevronRight,
   Users,
   Copy,
   X,
@@ -16,7 +13,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import WalletCard from "../components/wallet/WalletCard";
 import JobCard from "../components/jobs/JobCard";
 import { toast } from "sonner";
 

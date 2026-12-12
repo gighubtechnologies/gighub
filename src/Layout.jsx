@@ -8,7 +8,6 @@ import {
   X, 
   User, 
   Briefcase, 
-  Wallet, 
   Image, 
   LogOut,
   ChevronDown,
