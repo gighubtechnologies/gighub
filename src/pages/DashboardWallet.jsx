@@ -4,7 +4,6 @@ import {
   Wallet, 
   ArrowUpRight, 
   ArrowDownLeft, 
-  Plus, 
   Loader2,
   Phone
 } from "lucide-react";
