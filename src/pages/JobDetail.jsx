@@ -167,83 +167,11 @@ export default function JobDetail() {
   const isClient = job?.client_email === user?.email;
   const isProvider = job?.provider_email === user?.email;
 
+  // Funding stays disabled until a server-side BlindPay escrow operation and
+  // verified Eversend reconciliation are deployed. Never mutate balances here.
   const handleFundJob = async () => {
-    if (!wallet || wallet.available_balance < job.agreed_amount) {
-      toast.error('Insufficient wallet balance');
-      return;
-    }
-
-    setProcessing(true);
-
-    // Lock funds in wallet
-    await supabase
-      .from('wallets')
-      .update({
-        available_balance: wallet.available_balance - job.agreed_amount,
-        locked_balance: (wallet.locked_balance || 0) + job.agreed_amount
-      })
-      .eq('id', wallet.id);
-
-    // Update job status
-    await supabase
-      .from('jobs')
-      .update({ status: 'funded' })
-      .eq('id', job.id);
-
-    // Create transaction
-    await supabase
-      .from('transactions')
-      .insert({
-        job_id: job.id,
-        from_wallet_id: wallet.id,
-        from_email: user.email,
-        amount: job.agreed_amount,
-        type: 'escrow_lock',
-        description: `Escrow for: ${job.title}`,
-        status: 'completed'
-      });
-
-    toast.success('Job funded successfully!');
-    setConfirmDialog({ open: false, action: null });
-    setProcessing(false);
-    loadData();
+    toast.error("Secure escrow funding is not available yet. No money has been moved.");
   };
-
-// handleFlutterwavePayment
-const handleFlutterwavePayment = async () => {
-  try {
-    setProcessing(true);
-
-    const { data, error } = await supabase.functions.invoke(
-      "supabase-functions-new-flutterwave-payment",
-      {
-        body: {
-          amount: job.agreed_amount,
-          email: user.email,
-          job_id: job.id,
-        },
-      }
-    );
-
-    if (error) throw error;
-
-    console.log("Flutterwave response:", data);
-
-    if (data?.data?.link) {
-      window.location.href = data.data.link;
-    } else {
-      toast.error("Failed to initialize payment");
-    }
-
-  } catch (err) {
-    console.error(err);
-    toast.error("Payment failed to start");
-  } finally {
-    setProcessing(false);
-  }
-};
-// handleFlutterwavePayment
-
 
   const handleStartJob = async () => {
     setProcessing(true);
@@ -323,48 +251,10 @@ const handleFlutterwavePayment = async () => {
     loadData();
   };
 
+  // Completion and release must be one authorised server-side BlindPay
+  // workflow. This browser must never credit a provider or mark a payout paid.
   const handleCompleteJob = async () => {
-    setProcessing(true);
-
-    await supabase.from('jobs').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', job.id);
-
-    // Update provider wallet  pending
-    const { data: providerWallet } = await supabase
-      .from('wallets')
-      .select('*')
-      .eq('user_id', job.provider_id)
-      .single();
-    if (providerWallet) {
-
-      await supabase.from('wallets').update({
-        balance: (providerWallet.balance || 0) + job.agreed_amount,
-        available_balance: (providerWallet.available_balance || 0) + job.agreed_amount
-      }).eq('id', providerWallet.id);
-
-      // Update client wallet (reduce locked balance)
-      await supabase.from('wallets').update({
-      locked_balance: (wallet.locked_balance || 0) - job.agreed_amount
-    }).eq('id', wallet.id);
-
-      // Create release transaction  transactions
-      await supabase.from('transactions').insert({
-        job_id: job.id,
-        from_wallet_id: wallet.id,
-        from_email: user.email,
-        to_wallet_id: providerWallet.id,
-        to_email: job.provider_email,
-        amount: job.agreed_amount,
-        type: 'release',
-        description: `Payment for: ${job.title}`,
-        status: 'completed'
-      });
-    }
-
-    toast.success('Job completed! Payment released to provider.');
-    setConfirmDialog({ open: false, action: null });
-    setProcessing(false);
-    setReviewDialogOpen(true);
-    loadData();
+    toast.error("Secure escrow release is not available yet. No wallet or job status was changed.");
   };
 
   const handleSubmitReview = async () => {
@@ -525,19 +415,11 @@ const handleFlutterwavePayment = async () => {
             )} */}
 
             {isClient && job.status === 'pending' && (
-                <Button 
-                  onClick={handleFlutterwavePayment}
-                  disabled={processing}
-                  className="btn-primary"
-                >
-                  {processing ? (
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  ) : (
-                    <Lock className="w-4 h-4 mr-2" />
-                  )}
-                  Pay with Flutterwave ({formatAmount(job.agreed_amount)})
-                </Button>
-              )}
+              <Button disabled className="btn-primary opacity-70" title="Secure payment integration is being completed">
+                <Lock className="w-4 h-4 mr-2" />
+                Secure payments coming soon
+              </Button>
+            )}
             
             {isProvider && job.status === 'funded' && (
               <Button 
@@ -572,12 +454,9 @@ const handleFlutterwavePayment = async () => {
                   <MessageSquare className="w-4 h-4 mr-2" />
                   Request Revision
                 </Button>
-                <Button 
-                  onClick={() => setConfirmDialog({ open: true, action: 'complete' })}
-                  className="btn-secondary"
-                >
+                <Button disabled className="btn-secondary opacity-70" title="Secure escrow release is being completed">
                   <CheckCircle className="w-4 h-4 mr-2" />
-                  Approve & Complete
+                  Secure completion coming soon
                 </Button>
               </>
             )}
