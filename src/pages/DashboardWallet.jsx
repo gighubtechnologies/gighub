@@ -104,100 +104,17 @@ export default function DashboardWallet() {
     setLoading(false);
   };
 
+  // Payment initiation is intentionally fail-closed until the server-side
+  // BlindPay/Eversend flow is deployed and verified. Never credit a wallet
+  // from a browser callback or mark a provider transaction as completed here.
   const handleDeposit = async () => {
-    const amount = parseFloat(depositAmount);
-    if (!amount || amount <= 0) {
-      toast.error("Please enter a valid amount");
-      return;
-    }
-
-    setProcessing(true);
-
-    // Update wallet
-    await supabase.from("wallets").update({
-      balance: (wallet.balance || 0) + amount,
-      available_balance: (wallet.available_balance || 0) + amount
-    }).eq("id", wallet.id);
-
-    // Create transaction
-    await supabase.from("transactions").insert({
-      to_wallet_id: wallet.id,
-      to_email: user.email,
-      amount,
-      type: "deposit",
-      description: "Wallet deposit via Mobile Money",
-      status: "completed",
-      created_date: new Date().toISOString()
-    });
-
-    // Create notification
-    await supabase.from("notifications").insert({
-      user_email: user.email,
-      title: "Deposit Successful",
-      message: `UGX ${amount.toLocaleString()} has been added to your wallet`,
-      type: "payment",
-      link: "DashboardWallet",
-      created_date: new Date().toISOString()
-    });
-
-    toast.success("Deposit successful");
-    setDepositDialogOpen(false);
-    setDepositAmount("");
-    setProcessing(false);
-    loadData();
+    toast.error("Deposits are temporarily unavailable while secure payment processing is being implemented.");
   };
 
+  // Withdrawals must be authorised and reconciled by BlindPay on the server.
+  // This browser component must never debit balances or create completed payouts.
   const handleWithdraw = async () => {
-    const amount = parseFloat(withdrawAmount);
-    if (!amount || amount <= 0) {
-      toast.error("Please enter a valid amount");
-      return;
-    }
-    if (amount > (wallet.available_balance || 0)) {
-      toast.error("Insufficient available balance");
-      return;
-    }
-    if (!phoneNumber) {
-      toast.error("Please enter your mobile money number");
-      return;
-    }
-
-    setProcessing(true);
-
-    // Update wallet  Available
-
-    await supabase.from("wallets").update({
-      balance: (wallet.balance || 0) - amount,
-      available_balance: (wallet.available_balance || 0) - amount
-    }).eq("id", wallet.id);
-
-    // Create withdrawal record
-    await supabase.from("withdrawals").insert({
-      wallet_id: wallet.id,
-      user_email: user.email,
-      amount,
-      phone_number: phoneNumber,
-      status: "processing",
-      created_date: new Date().toISOString()
-    });
-
-    // Create transaction
-    await supabase.from("transactions").insert({
-      from_wallet_id: wallet.id,
-      from_email: user.email,
-      amount,
-      type: "withdrawal",
-      description: `Withdrawal to ${phoneNumber}`,
-      status: "completed",
-      created_date: new Date().toISOString()
-    });
-
-    toast.success("Withdrawal request submitted");
-    setWithdrawDialogOpen(false);
-    setWithdrawAmount("");
-    setPhoneNumber("");
-    setProcessing(false);
-    loadData();
+    toast.error("Withdrawals are temporarily unavailable while secure payout processing is being implemented.");
   };
 
   const formatAmount = (amount) => {
