@@ -10,8 +10,22 @@ create table if not exists public.gighub_admin_users (
 
 -- Provision the administrator explicitly confirmed by the project owner.
 insert into public.gighub_admin_users (user_id, active)
-values ('2a6cb1ea-bc0c-4dff-a916-d56abc5d1624', true)
+select id, true
+from auth.users
+where lower(email) = lower('wandageijoshua@gmail.com')
 on conflict (user_id) do update set active = excluded.active;
+
+do $
+begin
+  if not exists (
+    select 1 from public.gighub_admin_users
+    where user_id = (select id from auth.users where lower(email) = lower('wandageijoshua@gmail.com'))
+      and active = true
+  ) then
+    raise exception 'The owner-confirmed administrator account was not found; refusing to provision an empty admin allowlist.';
+  end if;
+end;
+$;
 
 create table if not exists public.admin_moderation_audit (
   id uuid primary key default gen_random_uuid(),
