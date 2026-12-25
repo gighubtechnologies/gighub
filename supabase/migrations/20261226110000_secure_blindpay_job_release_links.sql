@@ -1,4 +1,8 @@
 -- Secure server-side mapping between a Gighub job and its BlindPay escrow order.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to service_role;
+
 -- This is a mapping foundation only: it does not create orders or release funds.
 
 create table if not exists public.blindpay_job_links (
