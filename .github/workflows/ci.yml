@@ -45,5 +45,8 @@ jobs:
       - name: Test Eversend webhook signature verification
         run: deno test supabase/functions/eversend-webhook/index_test.ts
 
+      - name: Type-check admin moderation Edge Function
+        run: deno check supabase/functions/admin-moderation/index.ts
+
       - name: Build production web bundle
         run: npm run build
