@@ -1,0 +1,52 @@
+name: Gighub quality gates
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "release/**", "security/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gighub-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  web-quality:
+    name: Install, lint and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test Eversend webhook signature verification
+        run: deno test supabase/functions/eversend-webhook/index_test.ts
+
+      - name: Type-check admin moderation Edge Function
+        run: deno check supabase/functions/admin-moderation/index.ts
+
+      - name: Build production web bundle
+        run: npm run build
