@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { invokeAdminModeration } from "@/lib/adminModeration";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -27,43 +28,32 @@ export default function AdminDashboard() {
   const checkAccess = async () => {
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) return (window.location.href = "/");
-
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("user_type")
-        .eq("user_id", user.id)
-        .single();
-
-      if (profileError || profile?.user_type !== "admin") {
+      if (authError || !user) {
         window.location.href = "/";
         return;
       }
 
+      await invokeAdminModeration({ action: "check_access" });
       setIsAdmin(true);
       await loadData();
     } catch (err) {
       console.error(err);
-      window.location.href = "/";
+      setErrorMsg(err.message || "Administrator access could not be verified.");
+      setIsAdmin(false);
     } finally {
       setLoading(false);
     }
   };
 
   const loadData = async () => {
-    const [{ data: usersData, error: usersError }, { data: servicesData, error: servicesError }] =
-      await Promise.all([
-        supabase.from("profiles").select("*"),
-        supabase.from("services").select("*"),
-      ]);
-
-    if (usersError || servicesError) {
-      setErrorMsg(usersError?.message || servicesError?.message || "Failed to load data.");
-      return;
+    try {
+      const data = await invokeAdminModeration({ action: "list_data" });
+      setUsers(data.users || []);
+      setServices(data.services || []);
+      setErrorMsg("");
+    } catch (err) {
+      setErrorMsg(err.message || "Failed to load moderation data.");
     }
-
-    setUsers(usersData || []);
-    setServices(servicesData || []);
   };
 
   // Generic runner: guards against double-clicks, surfaces errors, refreshes on success
@@ -91,20 +81,20 @@ export default function AdminDashboard() {
 
   const approveProvider = (id) =>
     runAction(`approve-${id}`, () =>
-      supabase.from("profiles").update({ is_approved: true }).eq("id", id)
+      invokeAdminModeration({ action: "approve_provider", targetId: id })
     );
 
   const toggleBanUser = (id, isBanned) =>
     runAction(
       `ban-${id}`,
-      () => supabase.from("profiles").update({ is_banned: !isBanned }).eq("id", id),
+      () => invokeAdminModeration({ action: isBanned ? "unban_user" : "ban_user", targetId: id }),
       { confirmMsg: isBanned ? "Unban this user?" : "Ban this user? They will lose access." }
     );
 
   const deleteUser = (id) =>
     runAction(
       `delete-${id}`,
-      () => supabase.from("profiles").update({ is_deleted: true }).eq("id", id),
+      () => invokeAdminModeration({ action: "soft_delete_user", targetId: id }),
       { confirmMsg: "Delete this user? This can be undone by an admin from the database if needed." }
     );
 
@@ -112,18 +102,18 @@ export default function AdminDashboard() {
 
   const approveService = (id) =>
     runAction(`approve-svc-${id}`, () =>
-      supabase.from("services").update({ status: "approved", is_active: true }).eq("id", id)
+      invokeAdminModeration({ action: "approve_service", targetId: id })
     );
 
   const toggleHideService = (id, isActive) =>
     runAction(`hide-svc-${id}`, () =>
-      supabase.from("services").update({ is_active: !isActive }).eq("id", id)
+      invokeAdminModeration({ action: isActive ? "hide_service" : "show_service", targetId: id })
     );
 
   const deleteService = (id) =>
     runAction(
       `delete-svc-${id}`,
-      () => supabase.from("services").delete().eq("id", id),
+      () => invokeAdminModeration({ action: "delete_service", targetId: id }),
       { confirmMsg: "Permanently delete this service? This cannot be undone." }
     );
 
@@ -143,7 +133,17 @@ export default function AdminDashboard() {
     );
   }
 
-  if (!isAdmin) return null;
+  if (!isAdmin) {
+    return (
+      <div className="p-6">
+        <Alert variant="destructive">
+          <AlertDescription>
+            {errorMsg || "This account is not authorized to access the admin moderation panel."}
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6">
