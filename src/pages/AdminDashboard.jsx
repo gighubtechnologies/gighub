@@ -38,7 +38,8 @@ export default function AdminDashboard() {
       await loadData();
     } catch (err) {
       console.error(err);
-      window.location.href = "/";
+      setErrorMsg(err.message || "Administrator access could not be verified.");
+      setIsAdmin(false);
     } finally {
       setLoading(false);
     }
