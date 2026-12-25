@@ -1,5 +1,4 @@
 -- Keep administrator authority outside user-editable profile fields.
--- This migration is committed for review only; it is not applied to production here.
 
 create table if not exists public.gighub_admin_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -7,6 +6,13 @@ create table if not exists public.gighub_admin_users (
   created_at timestamptz not null default now(),
   created_by uuid references auth.users(id) on delete set null
 );
+
+-- Provision the administrator explicitly confirmed by the project owner.
+insert into public.gighub_admin_users (user_id, active)
+select id, true
+from auth.users
+where lower(email) = lower('wandageijoshua@gmail.com')
+on conflict (user_id) do update set active = excluded.active;
 
 create table if not exists public.admin_moderation_audit (
   id uuid primary key default gen_random_uuid(),
@@ -112,8 +118,10 @@ begin
   if current_user not in ('postgres', 'service_role') then
     if tg_op = 'INSERT' then
       new.status := 'pending';
-    elsif new.status is distinct from old.status then
-      raise exception 'Service approval status can only be changed by trusted server operations.'
+      new.is_active := false;
+    elsif new.status is distinct from old.status
+      or new.is_active is distinct from old.is_active then
+      raise exception 'Service approval and visibility can only be changed by trusted server operations.'
         using errcode = '42501';
     end if;
   end if;
