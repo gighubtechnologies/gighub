@@ -124,3 +124,15 @@ Do not paste API keys, client secrets, webhook secrets, OTPs, or full bank accou
 7. Add an append-only ledger and webhook inbox with unique provider event IDs and idempotency keys. Use database transactions/RPCs to post paired ledger entries atomically.
 8. Do not apply these changes blindly to production: first inventory every frontend query/mutation, write migration tests against a restored copy, and stage a rollback plan.
 
+
+
+## Eversend account-status correction — 25 December 2026
+
+The earlier note that Bwanika had confirmed the newer API was enabled must not be treated as final account-specific authorization. We are still waiting for Eversend to reply with written confirmation of the exact API product, credentials/environment, Uganda rails, request schemas and webhook contract for Peter's account. The dashboard's Developers v1 fields do not independently settle this question.
+
+Until that reply is received:
+- Do not select either Developers v1 or Platform API for production integration.
+- Do not deploy or invoke the Developers v1 connectivity diagnostic.
+- Keep collection and payout endpoints disabled.
+- Do not configure provider secrets, webhook settings or IP allowlists.
+- Continue BlindPay/Gighub work that does not depend on the provider contract.
