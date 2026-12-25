@@ -266,7 +266,7 @@ export default function Layout({ children, currentPageName }) {
                       </Link>
                     </DropdownMenuItem> */}
                     {/* Admin Dashboard */}
-                {profile?.user_type === "admin" && (
+                {profile?.role === "admin" || profile?.user_type === "admin" && (
                   <DropdownMenuItem asChild>
                     <Link to={createPageUrl('AdminDashboard')}  className="cursor-pointer text-gray-300 hover:text-white">
                       <Settings className="mr-2 h-4 w-4" />
