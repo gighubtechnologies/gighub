@@ -1,74 +1,64 @@
-# Eversend Developers v1 — account integration
+# Eversend collection and payout setup
 
-Status: Peter's dashboard confirms that this account uses Developers v1 / Eversend API Reference v1.0. This corrects the earlier assumption that the dashboard credentials belonged to the newer Eversend Platform API.
+Status: **BLOCKED ON PROVIDER CONFIRMATION.** Gighub and BlindPay will use Eversend as the external payment provider, but we are still waiting for Eversend to confirm the exact API product and account entitlements for Peter's account.
 
-## Confirmed from the dashboard
+## What is known
 
-- API product: Developers v1.
-- Base URL: https://api.eversend.co/v1.
-- Authentication: Client ID + Client Secret exchanged for a bearer token.
-- Webhook settings: endpoint URL + signing secret.
-- IP whitelist setting is available.
-- Account transaction history shows successful UGX mobile-money collections and a successful UGX payout. This confirms prior account activity, not every possible API entitlement.
+- The account dashboard displayed a Developers v1 area, Client ID / Client Secret fields, webhook settings and IP allowlisting.
+- Historical account activity showed UGX mobile-money collections and a UGX payout.
+- These observations do not prove which API product is enabled for the intended integration or whether all required Uganda rails are enabled.
+- The newer Eversend Platform API is a separate API surface from the Developers v1 reference. Their authentication, endpoints, payloads and webhook contracts must not be mixed.
+- Credentials previously exposed in chat were reported as rotated. Only the replacement secrets may be used, and only after the provider contract is confirmed.
 
-## Documented API flows
+## Provider confirmation required
 
-### Authentication
-GET https://api.eversend.co/v1/auth/token
-Headers: clientId and clientSecret.
-The response contains a token used as Authorization: Bearer <token>.
+Wait for written confirmation from Eversend/Bwanika of:
+1. Exact API product/version and base URL enabled for Peter's account.
+2. Authentication method and credential type.
+3. Sandbox/test access and approved non-financial test procedure.
+4. Uganda collection support and payout support for MTN MoMo, Airtel Money and bank transfer.
+5. Exact collection, quote and payout request/response schemas.
+6. Fees, limits, settlement timing, OTP/phone verification and supported banks.
+7. Idempotency requirements and transaction lookup/reconciliation endpoints.
+8. Webhook URL registration, signature header/algorithm and event types.
+9. Required server egress IPs and account approval status.
 
-### Uganda mobile-money collection
-POST https://api.eversend.co/v1/collections/momo
-Required body fields: phone (international format), amount, country=UG, currency=UGX.
-Optional fields include customer and transactionRef.
-The OTP object is optional only under Eversend's documented account conditions. Confirm whether Peter's account requires phone verification or has been whitelisted before enabling collections.
+Do not infer the selected API from the dashboard's Client ID / Client Secret fields. Do not call either API product until Eversend confirms the correct account-specific contract.
 
-### Payouts
-First request a quote:
-POST https://api.eversend.co/v1/payouts/quotation
-Required fields include sourceWallet, amount, type (momo or bank), destinationCountry, destinationCurrency and amountType.
-Then submit the returned quote token to POST https://api.eversend.co/v1/payouts with the beneficiary fields required for the selected payout type.
-Mobile-money and bank payout bodies differ. Retrieve supported countries/banks and bank codes from Eversend; do not accept arbitrary bank codes from clients.
+## Architecture
 
-### Webhooks
-- Configure the URL in Settings > Developers.
-- Verify X-Eversend-Signature as HMAC-SHA512 of the exact raw request body using the webhook signing secret.
-- Compare signatures in constant time.
-- Reject invalid signatures.
-- Process valid events idempotently and reconcile transactionRef / transactionId.
-- Return a 2xx acknowledgement for valid events.
+- Gighub remains the marketplace web and mobile application.
+- BlindPay remains the wallet and escrow orchestration layer and the authoritative release ledger.
+- Eversend remains the external payment rail.
+- Gighub must not create a second spendable balance or release escrow independently of BlindPay.
+- Provider payouts must be tied to a verified BlindPay release after job completion and dispute checks.
+- MTN MoMo, Airtel Money and bank transfer remain the required Uganda payment routes, subject to Eversend account enablement.
 
-## Do not mix API products
+## Security and deployment gates
 
-The separate Eversend Platform API at https://eversend.co/platform/apis is a different API surface. Do not mix its key format, unified collection/payout endpoints, rail payloads or webhook rules with Peter's Developers v1 integration.
+- Keep live collections and payouts disabled.
+- Do not put provider credentials in Vite variables, frontend code, Android resources, GitHub, logs or chat.
+- Store confirmed credentials only in Supabase Edge Function secrets.
+- Do not deploy a diagnostic or payment function until its exact API contract, secret requirements and authentication model are reviewed.
+- The old webhook URL belongs to a discontinued project and uses plain HTTP. Replace it only after a new HTTPS receiver is deployed and tested.
+- Do not change IP allowlisting until the actual deployed server egress IP is verified.
+- If no sandbox exists, obtain a written Eversend-approved test procedure. Do not use real customer money for developer testing.
 
-## Credentials and security
+## Current implementation status
 
-The Client Secret and webhook signing secret previously pasted in chat have been rotated, as confirmed by the account operator. Do not use the exposed values. Store the replacements only in Supabase Edge Function secrets:
-- EVERSEND_CLIENT_ID
-- EVERSEND_CLIENT_SECRET
-- EVERSEND_WEBHOOK_SECRET
+- Eversend collection endpoint remains a fail-closed placeholder.
+- Webhook code currently verifies and records events only under the legacy Developers v1 HMAC-SHA512 assumption; that signature contract is not approved for production until Eversend confirms it.
+- The read-only connectivity diagnostic currently targets Developers v1; do not deploy or invoke it until Eversend confirms that this is the selected API.
+- Webhook events do not currently reconcile into BlindPay balances or escrow.
+- No live collection or payout has been initiated.
+- No Eversend API request has been made with the rotated credentials.
+- No payment provider secret has been added to source control.
 
-Never put credentials in Vite variables, frontend code, Android resources, GitHub, logs or chat.
+## Next steps after Eversend replies
 
-## Status and safe next steps
-
-- Dashboard product and API base URL confirmed.
-- Prior successful UGX collection and payout activity observed.
-- Credential rotation reported complete.
-- Sandbox/test credentials have not been identified. Do not assume sandbox exists.
-- The old webhook URL belongs to a discontinued project. Replace it only after the new HTTPS receiver is deployed and verified.
-- No API request has been made using rotated credentials.
-- No collection or payout has been initiated.
-- No webhook setting, IP whitelist or database schema has been changed.
-
-Next:
-1. Add rotated credentials to Supabase Edge Function secrets.
-2. Confirm sandbox/test availability and collection OTP requirements with Eversend.
-3. Build a read-only authentication and wallet/transaction check first.
-4. Implement an HTTPS webhook receiver with HMAC-SHA512 verification and durable idempotent event storage.
-5. Review RLS and BlindPay's server-side escrow contract before mutating payment or balance state.
-6. Test in an Eversend-approved non-production environment. If no sandbox exists, request an approved test procedure; do not use customer funds for developer testing.
-7. Replace the obsolete webhook URL only after the new endpoint is live and verified.
-8. Enable collections/payouts only after confirming fees, limits, supported Uganda routes, settlement, reversals and marketplace/escrow permission.
+1. Review the provider's written response and API specification.
+2. Update the adapter and webhook verification to match only the confirmed product.
+3. Define and test the Gighub-to-BlindPay server-to-server release contract.
+4. Test in Eversend sandbox or the provider-approved non-production procedure.
+5. Verify webhook idempotency, reconciliation, duplicate requests, timeouts, failures and reversals.
+6. Enable production only after a controlled test plan and Peter's explicit approval.
