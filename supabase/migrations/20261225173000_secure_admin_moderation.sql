@@ -8,6 +8,11 @@ create table if not exists public.gighub_admin_users (
   created_by uuid references auth.users(id) on delete set null
 );
 
+-- Provision the administrator explicitly confirmed by the project owner.
+insert into public.gighub_admin_users (user_id, active)
+values ('2a6cb1ea-bc0c-4dff-a916-d56abc5d1624', true)
+on conflict (user_id) do update set active = excluded.active;
+
 create table if not exists public.admin_moderation_audit (
   id uuid primary key default gen_random_uuid(),
   actor_user_id uuid not null references auth.users(id),
@@ -112,8 +117,10 @@ begin
   if current_user not in ('postgres', 'service_role') then
     if tg_op = 'INSERT' then
       new.status := 'pending';
-    elsif new.status is distinct from old.status then
-      raise exception 'Service approval status can only be changed by trusted server operations.'
+      new.is_active := false;
+    elsif new.status is distinct from old.status
+      or new.is_active is distinct from old.is_active then
+      raise exception 'Service approval and visibility can only be changed by trusted server operations.'
         using errcode = '42501';
     end if;
   end if;
