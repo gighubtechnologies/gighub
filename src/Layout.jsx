@@ -266,7 +266,7 @@ export default function Layout({ children, currentPageName }) {
                       </Link>
                     </DropdownMenuItem> */}
                     {/* Admin Dashboard */}
-                {profile?.user_type === "admin" && (
+                {profile?.role === "admin" || profile?.user_type === "admin" && (
                   <DropdownMenuItem asChild>
                     <Link to={createPageUrl('AdminDashboard')}  className="cursor-pointer text-gray-300 hover:text-white">
                       <Settings className="mr-2 h-4 w-4" />
@@ -433,7 +433,7 @@ export default function Layout({ children, currentPageName }) {
             </div>
           </div>
           <div className="mt-8 pt-8 border-t border-[#2A2D3E] text-center">
-            <p className="text-gray-500 text-sm">© 2026 Mikono Skills. All rights reserved.</p>
+            <p className="text-gray-500 text-sm">© 2026 Gighub. All rights reserved.</p>
           </div>
         </div>
       </footer>

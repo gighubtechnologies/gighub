@@ -142,7 +142,7 @@ export default function Login() {
         </h1>
         <p className="text-gray-500 text-sm text-center mb-6">
           {mode === "login"
-            ? "Log in to continue to Mikono Gigs"
+            ? "Log in to continue to Gighub"
             : "Sign up to get started"}
         </p>
 
