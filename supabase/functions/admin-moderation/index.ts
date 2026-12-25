@@ -120,7 +120,6 @@ async function handleRequest(req: Request): Promise<Response> {
 
   const targetId = payload.targetId;
   const isUserAction = USER_ACTIONS.has(action);
-  let targetUserId: string | null = null;
 
   if (isUserAction) {
     const { data: target, error } = await serviceClient
@@ -130,7 +129,6 @@ async function handleRequest(req: Request): Promise<Response> {
       .maybeSingle();
     if (error) return json({ error: "Could not verify the target user." }, 500);
     if (!target) return json({ error: "User was not found." }, 404);
-    targetUserId = target.user_id;
 
     if (target.user_id === authData.user.id) {
       return json({ error: "You cannot moderate your own administrator account." }, 403);
